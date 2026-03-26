@@ -1,0 +1,1044 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>POKE ARENA V38: GACHA ECONOMY FIX</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Roboto:wght@900&display=swap');
+        body { margin: 0; background: #050505; color: white; font-family: 'Roboto', sans-serif; overflow: hidden; display: flex; justify-content: center; align-items: center; height: 100vh; user-select: none; touch-action: none; -webkit-user-select: none; }
+        
+        #game-wrapper { position: relative; width: 100vw; height: 100vh; overflow: hidden; background: radial-gradient(circle, #2e7d32 0%, #1a4a1c 100%); outline: none; transition: background 0.5s; display: flex; align-items: center; justify-content: center; }
+        
+        canvas { max-width: 100%; max-height: 100%; aspect-ratio: 960 / 640; z-index: 1; outline: none; background: transparent; cursor: crosshair; }
+        .hidden { display: none !important; }
+
+        /* ARAYÜZ STİLLERİ */
+        #menu-layer, #shop-layer, #skin-layer, #power-shop-layer, #result-layer, #trainer-layer, #map-layer, #chest-layer, #daily-layer { position: absolute; top:0; left:0; width:100%; height:100%; background: rgba(12, 12, 18, 0.98); z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow-y: auto; transition: background 0.5s; }
+        
+        .shop-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(80px, 1fr)); gap: 8px; max-height: 60vh; overflow-y: auto; padding: 10px; width: 95%; max-width: 800px; }
+        .shop-grid::-webkit-scrollbar { width: 5px; } .shop-grid::-webkit-scrollbar-thumb { background: #444; border-radius: 5px; }
+        .shop-card { background: #222; border: 2px solid #444; border-radius: 8px; padding: 5px; text-align: center; cursor: pointer; transition: 0.2s; display: flex; flex-direction: column; align-items: center; justify-content: space-between; position: relative; height: 100px; }
+        .shop-card:active { transform: scale(0.95); border-color: white; } .shop-card.owned { border-color: lime; } .shop-card.selected { border-color: gold; box-shadow: 0 0 15px rgba(255, 215, 0, 0.4); background: #332b00; }
+        .shop-card img { width: 45px; height: 45px; object-fit: contain; }
+        .legend-tag { position: absolute; top:-5px; left:50%; transform:translateX(-50%); background:orange; color:black; font-size:7px; padding:1px 5px; border-radius:3px; font-weight:bold; width: 100%; z-index: 2; }
+
+        .stage-card { width: 75px; height: 75px; background: #222; border: 2px solid #555; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; transition: 0.2s; position: relative; margin: 0 auto;}
+        .stage-card.locked { opacity: 0.4; cursor: not-allowed; background: #111; border-color: #333; }
+        .stage-card.completed { border-color: lime; background: rgba(0, 255, 0, 0.1); }
+        .stage-card.current { border-color: gold; box-shadow: 0 0 20px rgba(255,215,0,0.5); background: rgba(255,215,0,0.15); animation: pulse 1.5s infinite; }
+
+        .btn { padding: 10px 20px; font-size: 14px; font-weight: bold; cursor: pointer; border: none; border-radius: 6px; color: white; margin: 5px; transition: 0.5s; text-transform: uppercase; }
+        .btn-play { background: #00d2ff; box-shadow: 0 0 15px #00d2ff; font-size: 18px; padding: 12px 25px; }
+        .btn-trainer { background: #2ecc71; box-shadow: 0 0 15px #2ecc71; font-size: 18px; padding: 12px 25px; }
+        .btn-shop { background: #ffaa00; } .btn-skin { background: #9900ff; } .btn-power { background: #ff0055; } .btn-map { background: #00bcd4; } .btn-back { background: #444; margin-top: 15px; }
+        .btn-daily { background: #f39c12; box-shadow: 0 0 10px #f39c12; }
+
+        /* SANDIK GACHA STİLLERİ */
+        .result-gold { color: #f1c40f; text-shadow: 1px 1px #000; }
+        .result-char { color: #00ffcc; text-shadow: 0 0 10px #00ffcc, 0 0 20px #00ffcc; font-size: 26px !important; animation: popIn 0.5s ease-out; }
+        @keyframes popIn { 0% { transform: scale(0.5); opacity: 0; } 80% { transform: scale(1.1); opacity: 1; } 100% { transform: scale(1); } }
+        .btn-chest { background: #e67e22; box-shadow: 0 0 15px #d35400; }
+        #chest-layer { text-align: center; }
+        .chest-icon { font-size: 80px; margin-bottom: 20px; display: inline-block; }
+        .shake { animation: shake-animation 0.5s infinite; }
+        @keyframes shake-animation { 0% { transform: translate(1px, 1px) rotate(0deg); } 10% { transform: translate(-1px, -2px) rotate(-5deg); } 20% { transform: translate(-3px, 0px) rotate(5deg); } 30% { transform: translate(3px, 2px) rotate(0deg); } 40% { transform: translate(1px, -1px) rotate(5deg); } 50% { transform: translate(-1px, 2px) rotate(-5deg); } 60% { transform: translate(-3px, 1px) rotate(0deg); } 70% { transform: translate(3px, 1px) rotate(-5deg); } 80% { transform: translate(-1px, -1px) rotate(5deg); } 90% { transform: translate(1px, 2px) rotate(0deg); } 100% { transform: translate(1px, -2px) rotate(-5deg); } }
+
+        /* HUD */
+        #hud-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 40; display: none; }
+        .hud-top { display: flex; justify-content: space-between; padding: 10px 20px; font-size: 18px; font-weight: bold; text-shadow: 2px 2px 4px black; }
+        .stats-wrapper { position: absolute; top: 50px; right: 20px; display: flex; flex-direction: column; align-items: flex-end; gap: 5px; }
+        .evo-bar-box { width: 120px; height: 8px; background: #333; border: 1px solid #555; border-radius: 4px; overflow: hidden; }
+        .evo-bar-fill { height: 100%; width: 0%; background: #00d2ff; transition: width 0.2s; }
+        #alert-box { position: absolute; top: 30%; left: 50%; transform: translate(-50%, -50%); font-size: 40px; font-weight: bold; display: none; z-index: 60; text-align: center; text-shadow: 0 0 20px black; pointer-events: none; }
+        #boss-hp-bar { position: absolute; top: 50px; left: 50%; transform: translateX(-50%); width: 250px; height: 15px; background: #330000; border: 2px solid #ff0000; border-radius: 10px; display: none; overflow: hidden; }
+        #boss-hp-fill { width: 100%; height: 100%; background: linear-gradient(90deg, red, orange); transition: width 0.2s; }
+
+        /* MOBİL KONTROLLER */
+        #mobile-controls { position: absolute; bottom: 10px; left: 0; width: 100%; height: 150px; display: none; justify-content: space-between; pointer-events: none; z-index: 100; padding: 0 20px; box-sizing: border-box; }
+        #joystick-zone { width: 150px; height: 150px; position: relative; pointer-events: auto; }
+        .dbtn { position: absolute; background: rgba(255,255,255,0.15); border: 2px solid rgba(255,255,255,0.3); border-radius: 50%; width: 45px; height: 45px; display: flex; align-items: center; justify-content: center; font-weight: bold; color: rgba(255,255,255,0.7); font-size: 20px; transition: 0.1s; }
+        #btn-up { top: 0; left: 52px; } #btn-down { bottom: 0; left: 52px; } #btn-left { top: 52px; left: 0; } #btn-right { top: 52px; right: 0; }
+        #action-zone { width: 180px; height: 150px; position: relative; pointer-events: auto; }
+        .abtn { position: absolute; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 900; color: white; text-align: center; font-size: 14px; box-shadow: 0 0 10px rgba(0,0,0,0.5); border: 3px solid rgba(255,255,255,0.5); transition: 0.1s; }
+        #btn-atak { width: 75px; height: 75px; bottom: 10px; right: 10px; background: rgba(255,50,50,0.7); font-size: 16px; }
+        #btn-ulti { width: 55px; height: 55px; top: 10px; right: 80px; background: rgba(255,150,0,0.7); overflow: hidden; }
+        #btn-gol { width: 55px; height: 55px; bottom: 10px; right: 100px; background: rgba(0,255,0,0.7); font-size: 12px; }
+        #ulti-fill-mob { position: absolute; bottom: 0; left: 0; width: 100%; height: 0%; background: rgba(255,215,0,0.8); z-index: -1; transition: 0.1s; }
+
+        @keyframes pulse { 0% {transform: scale(1);} 50% {transform: scale(1.1);} 100% {transform: scale(1);} }
+        @media screen and (orientation: portrait) { #game-wrapper::after { content: "LÜTFEN TELEFONU YATAY ÇEVİRİN 🔄"; position: absolute; top:0; left:0; width:100%; height:100%; background: #000; color: #00ff66; display: flex; align-items: center; justify-content: center; z-index: 1000; font-size: 20px; font-weight: bold; text-align: center; padding: 20px; box-sizing: border-box; } }
+    </style>
+</head>
+<body>
+
+<div id="game-wrapper" tabindex="0">
+    <div id="menu-layer">
+        <h1 style="font-size: 35px; color: gold; margin-bottom: 5px; text-shadow: 0 0 10px orange;">POKE ARENA V38</h1>
+        <h3 style="color: #00bcd4; margin-top: -10px; font-size: 14px;">GACHA ECONOMY FIX</h3>
+        <div style="color:#ddd; margin-bottom:10px; font-size: 14px; border:1px solid #444; padding:5px 15px; border-radius:20px; background:rgba(0,0,0,0.5);">
+            💰 Kasa: <span id="menu-coins" style="color:gold;">0</span> G | 🎁 Sandık: <span id="menu-chests" style="color:#9b59b6; font-weight:bold;">0</span>
+        </div>
+        <input type="text" id="inp-name" style="padding:10px; border-radius:5px; border:none; text-align:center; font-size:14px; margin-bottom:10px; width: 60%; max-width: 300px;" placeholder="İsminiz..." maxlength="12" oninput="saveNameInput()">
+        <div style="color:#aaa; font-size:10px; margin-bottom:15px;">Seçili: <span id="menu-sel-txt" style="color:white; font-weight:bold;">PIKACHU</span> | Harita: <span id="menu-map-txt" style="color:#00bcd4; font-weight:bold;">ÇİMEN</span></div>
+        
+        <div style="display: flex; gap: 10px; margin-bottom: 10px;">
+            <button class="btn btn-play" onclick="gameMode='normal'; startGame()">HIZLI MAÇ</button>
+            <button class="btn btn-trainer" id="btn-trainer-menu" onclick="openTrainer()">TRAINER YOLU</button>
+        </div>
+
+        <div style="display: flex; flex-wrap: wrap; justify-content: center; width: 90%; max-width: 500px;">
+            <button class="btn btn-shop" onclick="openShop()">POKEMONLAR</button>
+            <button class="btn btn-skin" onclick="openSkinShop()">KOSTÜM</button>
+            <button class="btn btn-chest" onclick="openChestMenu()">GİZEMLİ SANDIK</button>
+            <button class="btn btn-map" onclick="openMapMenu()">ARENALAR</button>
+            <button class="btn btn-daily" onclick="openDailyMenu()">📅 GÜNLÜK KAZANÇ</button>
+            <button class="btn btn-power" onclick="openPowerShop()">EĞİTİM KAMPI</button>
+        </div>
+        <button style="background:transparent; border:none; color:#444; cursor:pointer; margin-top:20px; font-size:10px;" onclick="confirmReset()">[SIFIRLA]</button>
+    </div>
+
+    <div id="daily-layer" class="hidden">
+        <h2 style="color:#f39c12; font-size: 25px; margin-bottom: 5px; text-shadow: 0 0 10px black;">GÜNLÜK KAZANÇLAR</h2>
+        <div style="background:rgba(0,0,0,0.5); padding:20px; border-radius:15px; border: 2px dashed #f39c12; width: 80%; max-width: 400px; text-align:center; margin-bottom: 15px;">
+            <div id="daily-status" style="color:white; font-size: 16px; margin-bottom: 15px;">Durum Yükleniyor...</div>
+            <button id="btn-claim-daily" class="btn btn-play" style="font-size: 18px; padding: 15px 30px;" onclick="claimDailyReward()">ÖDÜLÜ AL</button>
+            <div style="color:#aaa; font-size: 12px; margin-top: 15px;">7 gün boyunca aralıksız gir, Büyük Ödülü kap! (1000G + 3 Sandık)</div>
+        </div>
+        <button class="btn btn-back" onclick="toMenu()">GERİ DÖN</button>
+    </div>
+
+    <div id="chest-layer" class="hidden">
+        <h2 style="color:#e67e22; font-size: 25px; margin-bottom: 5px; text-shadow: 0 0 10px black;">GİZEMLİ SANDIK</h2>
+        <div style="color:white; margin-bottom:10px; font-size: 14px;">Paranız: <span id="chest-coins" style="color:gold">0</span> G | Sandık: <span id="chest-count" style="color:#9b59b6; font-weight:bold;">0</span></div>
+        <div style="background:rgba(0,0,0,0.5); padding:20px; border-radius:15px; border: 2px dashed #7f8c8d; width: 80%; max-width: 400px; text-align:center;">
+            <div id="chest-visual" class="chest-icon">📦</div>
+            <br>
+            <button id="btn-open-chest" class="btn btn-chest" style="font-size: 18px; padding: 15px 30px;" onclick="openChest()">🔮 SANDIK AÇ (1)</button>
+            <button class="btn" style="background:#2980b9;" onclick="buyChest()">🛒 SATIN AL (250 G)</button>
+            <div id="chest-result-message" style="font-size:18px; font-weight:bold; margin-top:20px; min-height: 30px;">Sandık açmak için tıkla!</div>
+            <div id="chest-pity-counter" style="color:#e74c3c; font-size:12px; margin-top:10px;">Garantili Karaktere: 10 kutu kaldı!</div>
+        </div>
+        <button class="btn btn-back" onclick="toMenu()">GERİ DÖN</button>
+    </div>
+
+    <div id="trainer-layer" class="hidden">
+        <h2 id="trainer-title" style="color:#2ecc71; font-size: 25px; margin-bottom: 5px; text-shadow: 0 0 10px black;">TRAINER YOLU</h2>
+        <div style="color:gold; margin-bottom:10px; font-size: 14px;">Paranız: <span id="trainer-coins">0</span> G</div>
+        <div class="shop-grid" id="trainer-grid"></div>
+        <button class="btn btn-back" onclick="toMenu()">GERİ DÖN</button>
+    </div>
+    <div id="shop-layer" class="hidden">
+        <h2 style="color:gold; font-size: 20px;">POKEDEX MARKET</h2>
+        <div style="color:white; margin-bottom:10px; font-size: 12px;">Paranız: <span id="shop-coins" style="color:gold">0</span> G</div>
+        <div class="shop-grid" id="shop-grid"></div>
+        <button class="btn btn-back" onclick="toMenu()">GERİ</button>
+    </div>
+    <div id="skin-layer" class="hidden">
+        <h2 style="color:#9900ff; font-size: 20px;">KOSTÜM</h2>
+        <div style="color:white; margin-bottom:10px; font-size: 12px;">Paranız: <span id="skin-coins" style="color:gold">0</span> G</div>
+        <div class="shop-grid" id="skin-grid"></div>
+        <button class="btn btn-back" onclick="toMenu()">GERİ</button>
+    </div>
+    <div id="map-layer" class="hidden">
+        <h2 style="color:#00bcd4; font-size: 20px;">ARENA SEÇİMİ</h2>
+        <div class="shop-grid" id="map-grid"></div>
+        <button class="btn btn-back" onclick="toMenu()">GERİ</button>
+    </div>
+    <div id="power-shop-layer" class="hidden">
+        <h2 style="color:#ff0055; font-size: 20px; margin-bottom:5px;">EĞİTİM KAMPI</h2>
+        <div style="color:white; margin-bottom:5px; font-size: 14px;">Eğitilen: <span id="power-poke-name" style="color:cyan; font-weight:bold;"></span></div>
+        <div style="color:white; margin-bottom:10px; font-size: 12px;">Paranız: <span id="power-coins" style="color:gold">0</span> G</div>
+        <p style="font-size:11px; color:#aaa; text-align:center; margin-top:-5px;">Satın alınan güçler sadece seçili olan Pokémon'da kalıcı kalır. (Max Seviye: 10)</p>
+        <div style="display:flex; flex-direction: column; gap:10px; margin-bottom: 10px; width: 80%; max-width: 300px;">
+            <div class="shop-card" onclick="buyPower('speed')" style="height:auto; padding:10px; flex-direction: row;">
+                <span style="font-size:20px">⚡</span><span>HIZ (100 G)</span><span id="shop-cnt-speed" style="background:red; padding: 2px 5px; border-radius: 5px; font-size:12px; font-weight:bold;">Lvl 0/10</span>
+            </div>
+            <div class="shop-card" onclick="buyPower('heal')" style="height:auto; padding:10px; flex-direction: row;">
+                <span style="font-size:20px">❤️</span><span>CAN (150 G)</span><span id="shop-cnt-heal" style="background:red; padding: 2px 5px; border-radius: 5px; font-size:12px; font-weight:bold;">Lvl 0/10</span>
+            </div>
+            <div class="shop-card" onclick="buyPower('damage')" style="height:auto; padding:10px; flex-direction: row;">
+                <span style="font-size:20px">🔥</span><span>HASAR (200 G)</span><span id="shop-cnt-damage" style="background:red; padding: 2px 5px; border-radius: 5px; font-size:12px; font-weight:bold;">Lvl 0/10</span>
+            </div>
+        </div>
+        <button class="btn btn-back" onclick="toMenu()">GERİ</button>
+    </div>
+
+    <div id="hud-layer">
+        <div class="hud-top">
+            <div style="color:#00d2ff">SİZ: <span id="ui-score-p">0</span></div>
+            <div style="background:#222; padding:3px 10px; border-radius:10px; font-size: 16px;" id="ui-timer">02:00</div>
+            <div style="color:#ff4444"><span id="ui-enemy-name">RAKİP</span>: <span id="ui-score-e">0</span></div>
+        </div>
+        <div id="boss-hp-bar"><div id="boss-hp-fill"></div></div><div id="alert-box"></div>
+        <div class="stats-wrapper">
+            <div style="color:gold; font-size:12px; font-weight:bold;">TOP: <span id="ui-balls">0</span>/20</div>
+            <div style="color:cyan; font-size:10px; font-weight:bold; margin-top:2px;">EVRİM</div>
+            <div class="evo-bar-box"><div class="evo-bar-fill" id="ui-evo-bar"></div></div>
+            <div style="color:orange; font-size:10px; font-weight:bold; margin-top:2px;">ULTİ</div>
+            <div class="evo-bar-box"><div class="evo-bar-fill" id="ui-ulti-bar" style="background:orange;"></div></div>
+        </div>
+    </div>
+    <div id="mobile-controls">
+        <div id="joystick-zone"><div class="dbtn" id="btn-up">▲</div><div class="dbtn" id="btn-left">◀</div><div class="dbtn" id="btn-right">▶</div><div class="dbtn" id="btn-down">▼</div></div>
+        <div id="action-zone"><div class="abtn" id="btn-gol">GOL<br>(X)</div><div class="abtn" id="btn-ulti"><div id="ulti-fill-mob"></div><span style="z-index: 2;">ULTI</span></div><div class="abtn" id="btn-atak">ATAK</div></div>
+    </div>
+    <div id="result-layer" class="hidden">
+        <h1 id="res-msg" style="font-size:40px; color:white;">BİTTİ</h1>
+        <h2 style="color:gold; margin-bottom: 5px;">KAZANÇ: +<span id="res-coins">0</span> G</h2>
+        <div id="res-chest" style="color:#9b59b6; font-size: 18px; font-weight: bold; margin-bottom: 20px; text-shadow: 0 0 10px #9b59b6;"></div>
+        <button class="btn btn-play" onclick="location.reload()">MENÜYE DÖN</button>
+    </div>
+    
+    <canvas id="gameCanvas" width="960" height="640"></canvas>
+</div>
+
+<script>
+// --- DEV VERİTABANI & DEĞİŞKENLER (41 POKEMON) ---
+const DB = {
+    'pikachu': { name: 'Pikachu', price: 0, class: 'sniper', hp: 90, speed: 4.2, ultiName: 'THUNDER', normal: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/172.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/25.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/26.png'], shiny: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/172.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/25.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/26.png'] },
+    'eevee': { name: 'Eevee', price: 200, class: 'sniper', hp: 85, speed: 4.3, ultiName: 'SWIFT', normal: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/133.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/134.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/136.png'], shiny: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/133.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/134.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/136.png'] },
+    'squirtle': { name: 'Blastoise', price: 500, class: 'tank', hp: 140, speed: 3.0, ultiName: 'HYDRO PUMP', normal: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/7.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/8.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/9.png'], shiny: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/7.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/8.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/9.png'] },
+    'charmander': { name: 'Charizard', price: 500, class: 'shotgun', hp: 110, speed: 3.5, ultiName: 'FLAMETHROWER', normal: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/4.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/5.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/6.png'], shiny: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/4.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/5.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/6.png'] },
+    'bulbasaur': { name: 'Venusaur', price: 500, class: 'tank', hp: 135, speed: 3.2, ultiName: 'SOLAR BEAM', normal: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/1.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/2.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/3.png'], shiny: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/1.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/2.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/3.png'] },
+    'gengar': { name: 'Gengar', price: 1000, class: 'sniper', hp: 95, speed: 4.4, ultiName: 'SHADOW BALL', normal: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/92.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/94.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/94.png'], shiny: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/92.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/94.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/94.png'] },
+    'machamp': { name: 'Machamp', price: 1100, class: 'shotgun', hp: 130, speed: 3.6, ultiName: 'D. PUNCH', normal: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/66.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/68.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/68.png'], shiny: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/66.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/68.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/68.png'] },
+    'golem': { name: 'Golem', price: 1400, class: 'tank', hp: 160, speed: 3.1, ultiName: 'ROLLOUT', normal: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/74.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/75.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/76.png'], shiny: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/74.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/75.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/76.png'] },
+    'gyarados': { name: 'Gyarados', price: 1500, class: 'tank', hp: 150, speed: 3.8, ultiName: 'HYPER BEAM', normal: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/129.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/130.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/130.png'], shiny: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/129.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/130.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/130.png'] },
+    'snorlax': { name: 'Snorlax', price: 1600, class: 'tank', hp: 200, speed: 2.5, ultiName: 'REST', normal: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/446.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/143.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/143.png'], shiny: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/446.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/143.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/143.png'] },
+    'lucario': { name: 'Lucario', price: 1800, class: 'sniper', hp: 100, speed: 4.4, ultiName: 'AURA SPHERE', normal: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/447.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/448.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/448.png'], shiny: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/447.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/448.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/448.png'] },
+    'alakazam': { name: 'Alakazam', price: 2000, class: 'sniper', hp: 90, speed: 4.6, ultiName: 'PSYCHIC', normal: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/63.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/64.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/65.png'], shiny: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/63.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/64.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/65.png'] },
+    'scizor': { name: 'Scizor', price: 2200, class: 'shotgun', hp: 120, speed: 4.5, ultiName: 'X-SCISSOR', normal: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/123.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/212.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/212.png'], shiny: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/123.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/212.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/212.png'] },
+    'tyranitar': { name: 'Tyranitar', price: 2500, class: 'tank', hp: 160, speed: 3.4, ultiName: 'EARTHQUAKE', normal: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/246.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/248.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/248.png'], shiny: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/246.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/248.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/248.png'] },
+    'gardevoir': { name: 'Gardevoir', price: 2700, class: 'sniper', hp: 95, speed: 4.2, ultiName: 'MOONBLAST', normal: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/280.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/281.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/282.png'], shiny: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/280.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/281.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/282.png'] },
+    'blaziken': { name: 'Blaziken', price: 2800, class: 'shotgun', hp: 110, speed: 4.3, ultiName: 'BLAZE KICK', normal: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/255.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/256.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/257.png'], shiny: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/255.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/256.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/257.png'] },
+    'dragonite': { name: 'Dragonite', price: 3000, class: 'tank', hp: 170, speed: 4.0, ultiName: 'OUTRAGE', normal: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/147.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/148.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/149.png'], shiny: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/147.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/148.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/149.png'] },
+    'metagross': { name: 'Metagross', price: 3200, class: 'tank', hp: 180, speed: 3.3, ultiName: 'METEOR MASH', normal: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/374.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/375.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/376.png'], shiny: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/374.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/375.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/376.png'] },
+    
+    // YENİ EKLENEN POKEMONLAR
+    'jigglypuff': { name: 'Wigglytuff', price: 300, class: 'tank', hp: 160, speed: 3.0, ultiName: 'HYPER VOICE', normal: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/39.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/40.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/40.png'], shiny: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/39.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/40.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/40.png'] },
+    'meowth': { name: 'Persian', price: 400, class: 'sniper', hp: 80, speed: 4.8, ultiName: 'PAY DAY', normal: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/52.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/53.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/53.png'], shiny: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/52.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/53.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/53.png'] },
+    'psyduck': { name: 'Golduck', price: 600, class: 'shotgun', hp: 100, speed: 3.9, ultiName: 'HYDRO PUMP', normal: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/54.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/55.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/55.png'], shiny: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/54.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/55.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/55.png'] },
+    'poliwag': { name: 'Poliwrath', price: 800, class: 'tank', hp: 140, speed: 3.4, ultiName: 'D. PUNCH', normal: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/60.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/61.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/62.png'], shiny: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/60.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/61.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/62.png'] },
+    'bellsprout': { name: 'Victreebel', price: 900, class: 'sniper', hp: 95, speed: 4.0, ultiName: 'LEAF STORM', normal: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/69.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/70.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/71.png'], shiny: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/69.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/70.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/71.png'] },
+    'slowpoke': { name: 'Slowbro', price: 1000, class: 'tank', hp: 170, speed: 2.4, ultiName: 'SURF', normal: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/79.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/80.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/80.png'], shiny: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/79.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/80.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/80.png'] },
+    'magnemite': { name: 'Magnezone', price: 1200, class: 'sniper', hp: 110, speed: 3.5, ultiName: 'ZAP CANNON', normal: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/81.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/82.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/462.png'], shiny: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/81.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/82.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/462.png'] },
+    'rhyhorn': { name: 'Rhyperior', price: 1500, class: 'tank', hp: 180, speed: 2.6, ultiName: 'ROCK WRECKER', normal: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/111.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/112.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/464.png'], shiny: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/111.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/112.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/464.png'] },
+    'horsea': { name: 'Kingdra', price: 1700, class: 'sniper', hp: 105, speed: 4.2, ultiName: 'DRAGON PULSE', normal: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/116.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/117.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/230.png'], shiny: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/116.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/117.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/230.png'] },
+    'lapras': { name: 'Lapras', price: 1900, class: 'tank', hp: 190, speed: 2.8, ultiName: 'ICE BEAM', normal: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/131.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/131.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/131.png'], shiny: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/131.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/131.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/131.png'] },
+    'porygon': { name: 'Porygon-Z', price: 2100, class: 'sniper', hp: 85, speed: 4.4, ultiName: 'TRI ATTACK', normal: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/137.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/233.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/474.png'], shiny: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/137.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/233.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/474.png'] },
+    'aerodactyl': { name: 'Aerodactyl', price: 2300, class: 'shotgun', hp: 100, speed: 4.9, ultiName: 'ROCK SLIDE', normal: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/142.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/142.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/142.png'], shiny: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/142.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/142.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/142.png'] },
+    'chikorita': { name: 'Meganium', price: 2400, class: 'tank', hp: 140, speed: 3.3, ultiName: 'PETAL BLIZZARD', normal: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/152.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/153.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/154.png'], shiny: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/152.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/153.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/154.png'] },
+    'cyndaquil': { name: 'Typhlosion', price: 2400, class: 'shotgun', hp: 115, speed: 4.2, ultiName: 'ERUPTION', normal: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/155.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/156.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/157.png'], shiny: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/155.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/156.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/157.png'] },
+    'totodile': { name: 'Feraligatr', price: 2400, class: 'tank', hp: 150, speed: 3.6, ultiName: 'AQUA TAIL', normal: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/158.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/159.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/160.png'], shiny: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/158.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/159.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/160.png'] },
+    'togepi': { name: 'Togekiss', price: 2600, class: 'sniper', hp: 110, speed: 3.8, ultiName: 'AIR SLASH', normal: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/175.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/176.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/468.png'], shiny: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/175.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/176.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/468.png'] },
+    'aron': { name: 'Aggron', price: 2900, class: 'tank', hp: 180, speed: 2.9, ultiName: 'HEAVY SLAM', normal: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/304.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/305.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/306.png'], shiny: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/304.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/305.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/306.png'] },
+    'trapinch': { name: 'Flygon', price: 3100, class: 'shotgun', hp: 110, speed: 4.5, ultiName: 'DRAGON RUSH', normal: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/328.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/329.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/330.png'], shiny: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/328.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/329.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/330.png'] },
+    'bagon': { name: 'Salamence', price: 3500, class: 'shotgun', hp: 130, speed: 4.3, ultiName: 'DRACO METEOR', normal: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/371.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/372.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/373.png'], shiny: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/371.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/372.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/373.png'] },
+    'gible': { name: 'Garchomp', price: 4000, class: 'shotgun', hp: 140, speed: 4.4, ultiName: 'DRAGON CLAW', normal: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/443.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/444.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/445.png'], shiny: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/443.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/444.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/445.png'] },
+
+    // BOSS POKEMONLAR
+    'zapdos': { name: 'Zapdos', price: 0, class: 'boss', hp: 300, speed: 4.5, ultiName: 'THUNDERBOLT', normal: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/145.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/145.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/145.png'], shiny: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/145.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/145.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/145.png'] },
+    'mewtwo': { name: 'Mewtwo', price: 0, class: 'boss', hp: 400, speed: 5.0, ultiName: 'PSYSTRIKE', normal: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/150.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/150.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/150.png'], shiny: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/150.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/150.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/150.png'] },
+    'rayquaza': { name: 'Rayquaza', price: 0, class: 'boss', hp: 500, speed: 4.0, ultiName: 'DRAGON ASCENT', normal: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/384.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/384.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/384.png'], shiny: ['https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/384.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/384.png', 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/384.png'] }
+};
+
+const MAPS = {
+    'grass': { name: 'ÇİMEN', bg: 'radial-gradient(circle, #2e7d32 0%, #1a4a1c 100%)' },
+    'fire': { name: 'VOLKAN', bg: 'radial-gradient(circle, #d84315 0%, #4a0e0e 100%)' },
+    'water': { name: 'OKYANUS', bg: 'radial-gradient(circle, #0277bd 0%, #002f6c 100%)' },
+    'electric': { name: 'SANTRAL', bg: 'radial-gradient(circle, #fbc02d 0%, #404000 100%)' },
+    'dark': { name: 'KARANLIK', bg: 'radial-gradient(circle, #4527a0 0%, #121212 100%)' },
+    'ice': { name: 'BUZUL', bg: 'radial-gradient(circle, #00bcd4 0%, #004d40 100%)' }
+};
+
+let gameLoopId = null; let globalInterval = null; let gameActive = false; let gameTime = 120; let gameMode = 'normal'; let activeTrainerLevel = 1;
+let user; let player = {}, rival = {}, boss = null;
+let mobs = [], loots = [], bullets = [], particles = [], texts = [];
+let keys = {}, mouse = {x:480, y:320};
+let isMobileMode = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+
+const ITEM_PRICES = { 'speed': 100, 'heal': 150, 'damage': 200 };
+
+// !! ESKİ KAYITLARIN GERİ GELMESİ İÇİN SAVE_KEY DÜZELTİLDİ !!
+const SAVE_KEY = 'pokeArenaUserV26'; 
+
+function initUser() {
+    let saved = localStorage.getItem(SAVE_KEY);
+    if(saved) { 
+        user = JSON.parse(saved); 
+        if(!user.skins) user.skins = {}; 
+        if(!user.skins[user.selected]) user.skins[user.selected] = 'normal'; 
+        if(!user.ownedSkins) user.ownedSkins = [user.selected + '_normal'];
+        if(!user.owned) user.owned = [user.selected];
+        if(!user.trainerLevel) user.trainerLevel = 1;
+        if(user.chests === undefined) user.chests = 0;
+        if(user.pityCounter === undefined) user.pityCounter = 0;
+        
+        // Günlük ödül değişkenleri
+        if(user.loginStreak === undefined) user.loginStreak = 0;
+        if(user.lastClaimDate === undefined) user.lastClaimDate = "";
+        if(user.lastClaimTimestamp === undefined) user.lastClaimTimestamp = 0;
+        
+        if(!user.pokemonUpgrades) {
+            user.pokemonUpgrades = {};
+            let oldInv = user.inventory || {speed:0, heal:0, damage:0};
+            user.pokemonUpgrades[user.selected] = {
+                speed: Math.min(10, oldInv.speed || 0),
+                heal: Math.min(10, oldInv.heal || 0),
+                damage: Math.min(10, oldInv.damage || 0)
+            };
+        }
+        user.owned.forEach(p => {
+            if(!user.pokemonUpgrades[p]) user.pokemonUpgrades[p] = {speed:0, heal:0, damage:0};
+        });
+
+    } else {
+        user = { 
+            name: '', coins: 0, chests: 1, pityCounter: 0, 
+            loginStreak: 0, lastClaimDate: "", lastClaimTimestamp: 0,
+            selected: 'pikachu', selectedMap: 'grass', owned: ['pikachu'], 
+            skins: {'pikachu': 'normal'}, ownedSkins: ['pikachu_normal'], trainerLevel: 1, 
+            pokemonUpgrades: {'pikachu': {speed:0, heal:0, damage:0}} 
+        };
+    }
+}
+
+function saveUser() { localStorage.setItem(SAVE_KEY, JSON.stringify(user)); }
+function saveNameInput() { user.name = document.getElementById('inp-name').value; saveUser(); }
+function confirmReset() { if(confirm("Tüm ilerleme silinecek! Emin misin?")) { localStorage.removeItem(SAVE_KEY); location.reload(); } }
+
+function setSafeText(id, txt) { let el = document.getElementById(id); if(el) el.innerText = txt; }
+function setSafeStyle(id, prop, val) { let el = document.getElementById(id); if(el) el.style[prop] = val; }
+
+function updateMenu() {
+    document.getElementById('inp-name').value = user.name;
+    document.getElementById('game-wrapper').style.background = MAPS[user.selectedMap].bg;
+    ['menu', 'shop', 'skin', 'power', 'trainer', 'chest'].forEach(id => setSafeText(id + '-coins', user.coins));
+    
+    let skinType = user.skins[user.selected] || 'normal';
+    let skinMode = (skinType === 'shiny') ? " (PARLAK)" : "";
+    
+    setSafeText('menu-sel-txt', DB[user.selected].name.toUpperCase() + skinMode);
+    let selTxt = document.getElementById('menu-sel-txt');
+    if(selTxt) selTxt.style.color = (skinType === 'shiny') ? '#ffaa00' : 'white';
+    setSafeText('menu-map-txt', MAPS[user.selectedMap].name);
+
+    setSafeText('menu-chests', user.chests);
+    setSafeText('chest-count', user.chests);
+    setSafeText('chest-pity-counter', `Garantili Karaktere: ${10 - user.pityCounter} kutu kaldı!`);
+
+    let upg = user.pokemonUpgrades[user.selected] || {speed:0, heal:0, damage:0};
+    setSafeText('power-poke-name', DB[user.selected].name.toUpperCase());
+    
+    setSafeText('shop-cnt-speed', upg.speed >= 10 ? 'MAX' : 'Lvl ' + upg.speed + '/10');
+    setSafeText('shop-cnt-heal', upg.heal >= 10 ? 'MAX' : 'Lvl ' + upg.heal + '/10');
+    setSafeText('shop-cnt-damage', upg.damage >= 10 ? 'MAX' : 'Lvl ' + upg.damage + '/10');
+
+    setSafeStyle('shop-cnt-speed', 'background', upg.speed >= 10 ? 'lime' : 'red');
+    setSafeStyle('shop-cnt-speed', 'color', upg.speed >= 10 ? 'black' : 'white');
+    setSafeStyle('shop-cnt-heal', 'background', upg.heal >= 10 ? 'lime' : 'red');
+    setSafeStyle('shop-cnt-heal', 'color', upg.heal >= 10 ? 'black' : 'white');
+    setSafeStyle('shop-cnt-damage', 'background', upg.damage >= 10 ? 'lime' : 'red');
+    setSafeStyle('shop-cnt-damage', 'color', upg.damage >= 10 ? 'black' : 'white');
+
+    let btnTrainer = document.getElementById('btn-trainer-menu');
+    if (btnTrainer) {
+        let isMaster = user.trainerLevel > 30;
+        btnTrainer.innerText = isMaster ? "MASTER YOLU" : "TRAINER YOLU";
+        btnTrainer.style.background = isMaster ? "#e74c3c" : "#2ecc71";
+        btnTrainer.style.boxShadow = isMaster ? "0 0 15px #e74c3c" : "0 0 15px #2ecc71";
+    }
+}
+
+function toMenu() {
+    ['shop-layer', 'skin-layer', 'map-layer', 'power-shop-layer', 'result-layer', 'trainer-layer', 'chest-layer', 'daily-layer'].forEach(l => document.getElementById(l).classList.add('hidden'));
+    document.getElementById('menu-layer').classList.remove('hidden');
+    updateMenu();
+}
+
+// --- GÜNLÜK KAZANÇ SİSTEMİ (MENÜ ÜZERİNDEN) ---
+function openDailyMenu() {
+    document.getElementById('menu-layer').classList.add('hidden');
+    document.getElementById('daily-layer').classList.remove('hidden');
+    updateDailyUI();
+}
+
+function updateDailyUI() {
+    let todayStr = new Date().toDateString();
+    let btn = document.getElementById('btn-claim-daily');
+    let status = document.getElementById('daily-status');
+    
+    if (user.lastClaimDate === todayStr) {
+        btn.innerText = "BUGÜN ALINDI";
+        btn.style.background = "#555";
+        btn.style.boxShadow = "none";
+        btn.style.cursor = "not-allowed";
+        btn.onclick = null;
+        status.innerHTML = `<span style="color:#2ecc71; font-weight:bold; font-size:20px;">Seri: ${user.loginStreak} Gün</span><br><br>Günün ödülünü aldın.<br>Yarın tekrar gel!`;
+    } else {
+        btn.innerText = "ÖDÜLÜ AL";
+        btn.style.background = "#2ecc71";
+        btn.style.boxShadow = "0 0 15px #2ecc71";
+        btn.style.cursor = "pointer";
+        btn.onclick = claimDailyReward;
+        
+        let nextStreak = 1;
+        let now = Date.now();
+        let oneDay = 24 * 60 * 60 * 1000;
+        if (user.lastClaimTimestamp > 0 && (now - user.lastClaimTimestamp < oneDay * 2)) {
+            nextStreak = user.loginStreak + 1;
+            if(nextStreak > 7) nextStreak = 1;
+        }
+        
+        status.innerHTML = `Serin devam ediyor!<br><br><span style="color:gold; font-size:22px; font-weight:bold;">Bugün ${nextStreak}. Gün!</span>`;
+    }
+}
+
+function claimDailyReward() {
+    let todayStr = new Date().toDateString();
+    if (user.lastClaimDate === todayStr) return; 
+    
+    let now = Date.now();
+    let oneDay = 24 * 60 * 60 * 1000;
+    
+    if (user.lastClaimTimestamp > 0 && (now - user.lastClaimTimestamp < oneDay * 2)) {
+        user.loginStreak++;
+        if(user.loginStreak > 7) user.loginStreak = 1;
+    } else {
+        user.loginStreak = 1;
+    }
+    
+    let msg = "";
+    let s = user.loginStreak;
+    if(s === 1) { user.coins += 100; msg = "+100 ALTIN"; }
+    else if(s === 2) { user.coins += 200; msg = "+200 ALTIN"; }
+    else if(s === 3) { user.chests += 1; msg = "+1 GİZEMLİ SANDIK"; }
+    else if(s === 4) { user.coins += 400; msg = "+400 ALTIN"; }
+    else if(s === 5) { user.coins += 500; msg = "+500 ALTIN"; }
+    else if(s === 6) { user.chests += 2; msg = "+2 GİZEMLİ SANDIK"; }
+    else if(s === 7) { user.coins += 1000; user.chests += 3; msg = "BÜYÜK ÖDÜL!\n+1000 ALTIN & 3 SANDIK"; }
+    
+    user.lastClaimDate = todayStr;
+    user.lastClaimTimestamp = now;
+    
+    saveUser();
+    updateMenu();
+    updateDailyUI();
+    
+    alert("TEBRİKLER!\n\n" + msg);
+}
+
+// --- GACHA (SANDIK) SİSTEMİ MANTIĞI ---
+let isChestOpening = false;
+
+function openChestMenu() {
+    document.getElementById('menu-layer').classList.add('hidden');
+    document.getElementById('chest-layer').classList.remove('hidden');
+    updateMenu();
+    let msg = document.getElementById('chest-result-message');
+    msg.innerText = "Sandık açmak için tıkla!";
+    msg.className = "";
+    msg.style.color = "white";
+    document.getElementById('chest-visual').innerText = "📦";
+}
+
+function buyChest() {
+    if(isChestOpening) return;
+    if(user.coins >= 250) {
+        user.coins -= 250;
+        user.chests += 1;
+        saveUser();
+        updateMenu();
+        let msg = document.getElementById('chest-result-message');
+        msg.className = "";
+        msg.style.color = "#2980b9";
+        msg.innerText = "🛒 Marketten 1 Sandık Satın Alındı!";
+    } else {
+        let msg = document.getElementById('chest-result-message');
+        msg.className = "";
+        msg.style.color = "#e74c3c";
+        msg.innerText = "❌ Yeterli altının yok!";
+    }
+}
+
+function openChest() {
+    if(isChestOpening) return;
+    if(user.chests <= 0) {
+        let msg = document.getElementById('chest-result-message');
+        msg.className = "";
+        msg.style.color = "#e74c3c";
+        msg.innerText = "❌ Hiç sandığın yok!";
+        return;
+    }
+
+    isChestOpening = true;
+    user.chests -= 1;
+    user.pityCounter += 1;
+    saveUser();
+    updateMenu();
+
+    let chestIcon = document.getElementById('chest-visual');
+    let resultText = document.getElementById('chest-result-message');
+    let btn = document.getElementById('btn-open-chest');
+
+    chestIcon.classList.add('shake');
+    resultText.innerText = "Açılıyor...";
+    resultText.className = "";
+    resultText.style.color = "white";
+    btn.style.opacity = "0.5";
+
+    setTimeout(() => {
+        chestIcon.classList.remove('shake');
+        btn.style.opacity = "1";
+        isChestOpening = false;
+
+        let garantiMi = (user.pityCounter >= 10);
+        let zar = Math.floor(Math.random() * 100) + 1;
+
+        let lockedChars = Object.keys(DB).filter(k => DB[k].class !== 'boss' && !user.owned.includes(k));
+
+        // %90 ALTIN (Pity Yoksa)
+        if(zar <= 90 && !garantiMi) {
+            let gainedCoins = Math.floor(Math.random() * (400 - 50 + 1)) + 50;
+            user.coins += gainedCoins;
+            chestIcon.innerText = "🪙";
+            resultText.className = "result-gold";
+            resultText.innerText = `Sandıktan ${gainedCoins} Altın Çıktı!`;
+        } 
+        // %10 KARAKTER (veya Garanti Pity Gelmişse)
+        else {
+            // EĞER OYUNCU TÜM KARAKTERLERE SAHİPSE BURASI DEVREYE GİRER
+            if(lockedChars.length === 0) {
+                user.coins += 1000;
+                user.pityCounter = 0; // Pity'yi sıfırla ki sürekli 1000 vermesin
+                chestIcon.innerText = "💰";
+                resultText.className = "result-gold";
+                resultText.innerText = "Karakterlerin ful! Teselli Ödülü: 1000 G Çıktı!";
+            } 
+            // NORMAL KARAKTER ÇIKARMA DURUMU
+            else {
+                let rndIdx = Math.floor(Math.random() * lockedChars.length);
+                let newCharKey = lockedChars[rndIdx];
+                
+                user.owned.push(newCharKey);
+                user.skins[newCharKey] = 'normal';
+                user.pokemonUpgrades[newCharKey] = {speed:0, heal:0, damage:0};
+                user.pityCounter = 0; // Pity Sıfırla
+                
+                chestIcon.innerText = "✨";
+                resultText.className = "result-char";
+                
+                if(garantiMi) {
+                    resultText.innerText = `⚡ 10. KUTU GARANTİSİ! YENİ KARAKTER: ${DB[newCharKey].name.toUpperCase()} ⚡`;
+                } else {
+                    resultText.innerText = `🌟 İNANILMAZ ŞANS! YENİ KARAKTER: ${DB[newCharKey].name.toUpperCase()} 🌟`;
+                }
+            }
+        }
+        
+        saveUser(); updateMenu();
+
+        setTimeout(() => {
+            if(!isChestOpening) chestIcon.innerText = "📦";
+        }, 2000);
+
+    }, 1500);
+}
+
+// --- ESKİ MENÜLER ---
+function openMapMenu() {
+    document.getElementById('menu-layer').classList.add('hidden');
+    document.getElementById('map-layer').classList.remove('hidden');
+    let html = '';
+    for(let key in MAPS) {
+        let m = MAPS[key]; let css = user.selectedMap === key ? 'selected' : '';
+        html += `<div class="shop-card ${css}" onclick="selectMap('${key}')" style="background:${m.bg}; height:80px; justify-content:center; align-items:center;">
+        <div style="font-weight:bold; font-size:14px; text-shadow:2px 2px 4px black; color:white;">${m.name}</div></div>`;
+    }
+    document.getElementById('map-grid').innerHTML = html;
+}
+function selectMap(key) { user.selectedMap = key; saveUser(); openMapMenu(); }
+
+function openTrainer() {
+    document.getElementById('menu-layer').classList.add('hidden');
+    let tLayer = document.getElementById('trainer-layer');
+    tLayer.classList.remove('hidden');
+    updateMenu(); 
+    
+    let isMaster = user.trainerLevel > 30;
+    tLayer.style.background = isMaster ? "radial-gradient(circle, #5e0000 0%, #1a0000 100%)" : "rgba(12, 12, 18, 0.98)";
+    
+    let title = document.getElementById('trainer-title');
+    title.innerText = isMaster ? "MASTER YOLU" : "TRAINER YOLU";
+    title.style.color = isMaster ? "#ff4444" : "#2ecc71";
+    
+    let html = '';
+    for(let i=1; i<=30; i++) {
+        let internalLvl = isMaster ? i + 30 : i;
+        let status = internalLvl < user.trainerLevel ? 'completed' : (internalLvl === user.trainerLevel ? 'current' : 'locked');
+        let click = status !== 'locked' ? `onclick="startTrainerMode(${internalLvl})"` : '';
+        let icon = status === 'completed' ? '✔️' : (status === 'locked' ? '🔒' : '⚔️');
+        html += `<div class="stage-card ${status}" ${click}>
+        <div style="font-size:24px">${icon}</div><div style="color:white; font-weight:bold;">Aşama ${i}</div></div>`;
+    }
+    document.getElementById('trainer-grid').innerHTML = html;
+}
+
+function startTrainerMode(level) {
+    if(level > user.trainerLevel) return;
+    activeTrainerLevel = level; gameMode = 'trainer'; startGame();
+}
+
+function openShop() {
+    document.getElementById('menu-layer').classList.add('hidden');
+    document.getElementById('shop-layer').classList.remove('hidden');
+    updateMenu(); let html = '';
+    for(let key in DB) {
+        let p = DB[key]; if(p.class === 'boss') continue;
+        let isOwned = user.owned.includes(key); let isSel = user.selected === key;
+        html += `<div class="shop-card ${isSel?'selected':(isOwned?'owned':'')}" onclick="${isOwned?`selectPokemon('${key}')`:`buyPokemon('${key}')`}">
+        <img src="${p.normal[0]}"><div>${p.name}</div><div style="color:${isOwned?'lime':'gold'}; font-size:10px;">${isOwned?'SAHİP':p.price+' G'}</div></div>`;
+    }
+    document.getElementById('shop-grid').innerHTML = html;
+}
+function buyPokemon(k) {
+    let p = DB[k];
+    if(user.coins >= p.price) { 
+        user.coins -= p.price; 
+        user.owned.push(k); 
+        user.skins[k] = 'normal'; 
+        user.pokemonUpgrades[k] = {speed:0, heal:0, damage:0};
+        saveUser(); openShop(); 
+    } else alert("Para yetersiz!");
+}
+function selectPokemon(k) { user.selected = k; saveUser(); openShop(); }
+
+function openSkinShop() {
+    document.getElementById('menu-layer').classList.add('hidden');
+    document.getElementById('skin-layer').classList.remove('hidden');
+    updateMenu(); 
+    let p = DB[user.selected]; 
+    let skinType = user.skins[user.selected] || 'normal';
+    let hasShiny = user.ownedSkins.includes(user.selected+'_shiny');
+    
+    let html = `<div class="shop-card ${skinType==='normal'?'selected':''}" onclick="setSkin('${user.selected}', 'normal')"><img src="${p.normal[0]}"><div>NORMAL</div></div>
+    <div class="shop-card ${skinType==='shiny'?'selected':(hasShiny?'owned':'')}" onclick="buyOrSetSkin('${user.selected}')">
+    <div class="legend-tag" style="background:gold; color:black;">NADİR</div><img src="${p.shiny[0]}"><div>PARLAK</div>
+    <div style="color:${hasShiny?'lime':'gold'}; font-size:10px;">${hasShiny?'SAHİP':'1000 G'}</div></div>`;
+    document.getElementById('skin-grid').innerHTML = html;
+}
+function setSkin(k, t) { user.skins[k] = t; saveUser(); openSkinShop(); }
+function buyOrSetSkin(k) {
+    if(user.ownedSkins.includes(k+'_shiny')) setSkin(k, 'shiny');
+    else if(user.coins >= 1000) {
+        if(confirm("Parlak Kostüm 1000G?")) { user.coins -= 1000; user.ownedSkins.push(k+'_shiny'); user.skins[k] = 'shiny'; saveUser(); openSkinShop(); }
+    } else alert("Para yetersiz!");
+}
+
+function openPowerShop() {
+    document.getElementById('menu-layer').classList.add('hidden');
+    document.getElementById('power-shop-layer').classList.remove('hidden');
+    updateMenu();
+}
+
+function buyPower(t) {
+    let upg = user.pokemonUpgrades[user.selected];
+    if(upg[t] >= 10) { alert("Bu yetenek maksimum seviyede! (MAX 10)"); return; }
+    if(user.coins >= ITEM_PRICES[t]) { 
+        user.coins -= ITEM_PRICES[t]; 
+        upg[t]++; 
+        saveUser(); updateMenu(); 
+    } else alert("Para yetersiz!");
+}
+
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+const imgBall = new Image(); imgBall.src = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/poke-ball.png";
+const imgMob = new Image(); imgMob.src = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/129.png";
+
+function bindTouch(id, key) {
+    let el = document.getElementById(id);
+    if(!el) return;
+    el.addEventListener('touchstart', e => { e.preventDefault(); keys[key] = true; el.style.transform = 'scale(0.85)'; });
+    el.addEventListener('touchend', e => { e.preventDefault(); keys[key] = false; el.style.transform = 'scale(1)'; });
+}
+bindTouch('btn-up', 'w'); bindTouch('btn-down', 's'); bindTouch('btn-left', 'a'); bindTouch('btn-right', 'd');
+bindTouch('btn-atak', ' '); bindTouch('btn-ulti', 'e'); bindTouch('btn-gol', 'x');
+
+window.onkeydown = e => { if(!gameActive) return; keys[e.key.toLowerCase()] = true; };
+window.onkeyup = e => { if(!gameActive) return; keys[e.key.toLowerCase()] = false; };
+
+canvas.addEventListener('mousemove', e => {
+    if(isMobileMode || !gameActive) return; 
+    let rect = canvas.getBoundingClientRect();
+    let scaleX = canvas.width / rect.width;
+    let scaleY = canvas.height / rect.height;
+    mouse.x = (e.clientX - rect.left) * scaleX;
+    mouse.y = (e.clientY - rect.top) * scaleY;
+});
+
+function startGame() {
+    ['menu-layer', 'trainer-layer'].forEach(l => document.getElementById(l).classList.add('hidden'));
+    document.getElementById('hud-layer').style.display = 'block';
+    if(isMobileMode) { document.getElementById('mobile-controls').style.display = 'flex'; }
+    document.getElementById('boss-hp-bar').style.display = 'none';
+    
+    if(gameMode === 'trainer' && activeTrainerLevel > 30) {
+        document.getElementById('game-wrapper').style.background = "radial-gradient(circle, #8a0000 0%, #220000 100%)";
+    }
+    
+    gameActive = true; keys = {}; gameTime = 120;
+    mobs = []; loots = []; bullets = []; particles = []; texts = []; boss = null;
+    
+    let safeSkin = user.skins[user.selected] || 'normal';
+    player = createChar(DB[user.selected], 200, 320, 'player', safeSkin);
+    
+    let rKeys = Object.keys(DB).filter(k => DB[k].class !== 'boss');
+    let rKey = rKeys[Math.floor(Math.random()*rKeys.length)];
+    if(gameMode === 'trainer') {
+        let diff = activeTrainerLevel * 0.12; 
+        rival = createChar(DB[rKey], 760, 320, 'enemy', 'normal');
+        rival.maxHp *= (1 + diff); rival.hp = rival.maxHp; rival.speed *= (1 + (diff/2));
+    } else {
+        rival = createChar(DB[rKey], 760, 320, 'enemy', 'normal');
+    }
+    
+    setSafeText('ui-enemy-name', rival.data.name.toUpperCase());
+    setSafeText('ui-score-p', "0"); setSafeText('ui-score-e', "0");
+    setSafeText('ui-timer', "02:00");
+    
+    for(let i=0; i<3; i++) spawnMob();
+    
+    if(globalInterval) clearInterval(globalInterval);
+    globalInterval = setInterval(() => {
+        if(gameActive) {
+            gameTime--; let m=Math.floor(gameTime/60), s=gameTime%60;
+            setSafeText('ui-timer', `0${m}:${s<10?'0'+s:s}`);
+            if(gameTime===60 && !boss) spawnBoss();
+            if(gameTime<=0) endGame();
+            if(mobs.length < 3 && Math.random() < 0.3) spawnMob();
+        }
+    }, 1000);
+    loop();
+}
+
+function spawnBoss() {
+    let bosses = ['zapdos', 'mewtwo', 'rayquaza'];
+    let bKey = bosses[Math.floor(Math.random()*bosses.length)];
+    boss = createChar(DB[bKey], 480, 320, 'boss', 'normal');
+    boss.w = 110; boss.h = 110; boss.maxHp = 1500; boss.hp = 1500;
+    spawnAlert(boss.data.name.toUpperCase() + " GELDİ!", "#ff0000");
+    document.getElementById('boss-hp-bar').style.display = 'block';
+}
+
+function createChar(data, x, y, type, skinType) {
+    if(!data) data = DB['pikachu'];
+    if(!skinType || !data[skinType]) skinType = 'normal'; 
+    let c = { x:x, y:y, w:45, h:45, data:data, skinType:skinType, baseHp:data.hp, maxHp:data.hp, hp:data.hp, speed:data.speed, baseSpeed:data.speed, img:new Image(), balls:0, score:0, lvl:1, xp:0, maxXp:80, evoStage:0, cdShoot:0, maxCdShoot:25, scoreCharge:0, dead:false, respawnTimer:0, type:type, ultiCharge:0, maxUlti:100, isInvulnerable:true, invulnTimer:90, damageMult: 1 };
+    
+    c.img.src = data[skinType][0];
+
+    if (type === 'player') {
+        let pokeKey = null;
+        for (let k in DB) { if (DB[k].name === data.name) pokeKey = k; }
+        if(!pokeKey) pokeKey = user.selected;
+        let upg = user.pokemonUpgrades[pokeKey] || {speed:0, heal:0, damage:0};
+
+        c.maxHp += upg.heal * 20; 
+        c.hp = c.maxHp;
+        c.speed += upg.speed * 0.5; 
+        c.damageMult += upg.damage * 0.3; 
+    }
+    return c;
+}
+
+function dist(a,b) { return Math.hypot(a.x-b.x, a.y-b.y); }
+function createParticles(x,y,c,n) { for(let i=0;i<n;i++) particles.push({x:x, y:y, vx:(Math.random()-0.5)*8, vy:(Math.random()-0.5)*8, c:c, life:30}); }
+function spawnAlert(txt, col) { let a = document.getElementById('alert-box'); a.innerText = txt; a.style.color = col; a.style.display = 'block'; setTimeout(()=>a.style.display='none', 2000); }
+
+function loop() {
+    if(!gameActive) return;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    
+    ctx.strokeStyle = "rgba(255,255,255,0.2)"; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(480,0); ctx.lineTo(480,640); ctx.stroke();
+    ctx.beginPath(); ctx.arc(480,320,80,0,Math.PI*2); ctx.stroke();
+    ctx.fillStyle="rgba(0,100,255,0.2)"; ctx.fillRect(0, 220, 100, 200);
+    ctx.fillStyle="rgba(255,0,0,0.2)"; ctx.fillRect(860, 220, 100, 200);
+
+    if(isMobileMode) {
+        let target = null;
+        if(boss && !boss.dead) target = boss;
+        else if(rival && !rival.dead) target = rival;
+        if(target) { mouse.x = target.x + target.w/2; mouse.y = target.y + target.h/2; }
+        else { mouse.x = player.x + 200; mouse.y = player.y; }
+    }
+
+    updatePlayer(player);
+    updateAI(rival);
+    if(boss && !boss.dead) updateBoss(boss);
+    updateBullets();
+    
+    mobs.forEach(m => {
+        m.x += m.vx; m.y += m.vy;
+        if(m.x<100||m.x>860) m.vx*=-1; if(m.y<50||m.y>590) m.vy*=-1;
+        if(imgMob.complete) ctx.drawImage(imgMob, m.x, m.y, m.w, m.h);
+        ctx.fillStyle='red'; ctx.fillRect(m.x, m.y-5, m.w, 4);
+        ctx.fillStyle='lime'; ctx.fillRect(m.x, m.y-5, m.w*(m.hp/40), 4);
+    });
+
+    for(let i=loots.length-1; i>=0; i--) {
+        let l = loots[i]; 
+        if(imgBall.complete) ctx.drawImage(imgBall, l.x, l.y, 20, 20);
+        [player, rival].forEach(c => {
+            if(!c.dead && dist(c, l) < 40 && c.balls < 20) { c.balls++; c.ultiCharge+=2; loots.splice(i, 1); }
+        });
+    }
+
+    [player, rival].forEach(c => {
+        if(c.dead) {
+            c.respawnTimer--;
+            if(c.respawnTimer<=0) respawn(c, c.type==='player'?200:760, 320);
+        } else {
+            if(c.isInvulnerable && Math.floor(Date.now()/100)%2===0) ctx.globalAlpha = 0.5;
+            if (c.img.complete) { ctx.drawImage(c.img, c.x, c.y, c.w, c.h); } 
+            else { ctx.fillStyle = c.type === 'player' ? 'cyan' : 'red'; ctx.fillRect(c.x, c.y, c.w, c.h); }
+            ctx.globalAlpha = 1;
+            
+            ctx.fillStyle='red'; ctx.fillRect(c.x, c.y-10, c.w, 6);
+            ctx.fillStyle='lime'; ctx.fillRect(c.x, c.y-10, c.w*(c.hp/c.maxHp), 6);
+            
+            ctx.fillStyle='white'; ctx.font='14px Arial'; ctx.textAlign='center';
+            ctx.fillText(c.balls, c.x+c.w/2, c.y-15); ctx.textAlign='start';
+            
+            if(c.scoreCharge > 0) {
+                ctx.fillStyle='gold'; ctx.fillRect(c.x, c.y-25, c.w, 6);
+                ctx.fillStyle='orange'; ctx.fillRect(c.x, c.y-25, c.w*(c.scoreCharge/100), 6);
+            }
+        }
+    });
+
+    if(boss && !boss.dead) { if(boss.img.complete) ctx.drawImage(boss.img, boss.x, boss.y, boss.w, boss.h); }
+
+    bullets.forEach(b => { ctx.fillStyle=b.color; ctx.beginPath(); ctx.arc(b.x, b.y, b.size, 0, Math.PI*2); ctx.fill(); });
+    particles.forEach(p => { ctx.fillStyle=p.c; ctx.globalAlpha=p.life/30; ctx.fillRect(p.x, p.y, 4, 4); }); ctx.globalAlpha=1;
+    texts.forEach(t => { ctx.fillStyle=t.c; ctx.font="bold 24px Arial"; ctx.fillText(t.txt, t.x, t.y); t.y-=0.5; t.life--; });
+    
+    setSafeText('ui-score-p', player.score); setSafeText('ui-score-e', rival.score); setSafeText('ui-balls', player.balls);
+    
+    let uPct = Math.min((player.ultiCharge / 100) * 100, 100);
+    document.getElementById('ulti-fill-mob').style.height = uPct + '%';
+    let pcUlti = document.getElementById('ui-ulti-bar');
+    if(pcUlti) pcUlti.style.width = uPct + '%';
+    if(uPct >= 100) document.getElementById('btn-ulti').style.border = "3px solid white";
+    else document.getElementById('btn-ulti').style.border = "3px solid rgba(255,255,255,0.5)";
+
+    gameLoopId = requestAnimationFrame(loop);
+}
+
+function updatePlayer(c) {
+    if(c.dead) return;
+    if(c.invulnTimer > 0) { c.invulnTimer--; if(c.invulnTimer <= 0) c.isInvulnerable = false; }
+    
+    if(keys['w'] && c.y>0) c.y-=c.speed;
+    if(keys['s'] && c.y<600) c.y+=c.speed;
+    if(keys['a'] && c.x>0) c.x-=c.speed;
+    if(keys['d'] && c.x<920) c.x+=c.speed;
+    
+    if(c.cdShoot>0) c.cdShoot--;
+    if(keys[' '] && c.cdShoot<=0) { shoot(c, mouse.x, mouse.y); c.cdShoot=c.maxCdShoot; }
+    if(keys['e'] || keys['r']) { useUltimate(c); keys['e'] = false; keys['r'] = false; }
+    
+    if(keys['x'] && Math.hypot(c.x-910, c.y-320)<120 && c.balls>0) {
+        c.scoreCharge+=2;
+        if(c.scoreCharge>=100) commitScore(c, 910, 320);
+    } else c.scoreCharge=0;
+    
+    let evoFill = document.getElementById('ui-evo-bar');
+    if(evoFill) evoFill.style.width = (c.evoStage===2 ? 100 : (c.xp/c.maxXp)*100) + '%';
+}
+
+function updateAI(c) {
+    if(c.dead) return;
+    if(c.invulnTimer > 0) { c.invulnTimer--; if(c.invulnTimer <= 0) c.isInvulnerable = false; }
+    
+    let targetX = c.x, targetY = c.y;
+    let distToGoal = dist(c, {x:50, y:320, w:0, h:0});
+    
+    if(c.balls >= 3 || (c.balls > 0 && distToGoal < 150)) {
+        targetX = 50; targetY = 320;
+        if(distToGoal < 100) { c.scoreCharge += 2; if(c.scoreCharge>=100) commitScore(c, 50, 320); }
+    } else {
+        c.scoreCharge = 0;
+        if(loots.length > 0) { let tLoot = loots[0]; targetX = tLoot.x; targetY = tLoot.y; }
+        else { targetX = player.x; targetY = player.y; }
+    }
+    
+    let angle = Math.atan2(targetY - c.y, targetX - c.x);
+    if(dist(c, {x:targetX, y:targetY}) > 20) { c.x += Math.cos(angle)*(c.speed*0.8); c.y += Math.sin(angle)*(c.speed*0.8); }
+    
+    if(c.cdShoot>0) c.cdShoot--;
+    
+    let closestTarget = player;
+    let minDist = dist(c, player);
+    if(boss && !boss.dead && dist(c, boss) < minDist) { closestTarget = boss; minDist = dist(c, boss); }
+    mobs.forEach(m => { let d = dist(c, m); if(d < minDist) { closestTarget = m; minDist = d; } });
+    
+    if(c.cdShoot <= 0 && minDist < 350) { shoot(c, closestTarget.x + closestTarget.w/2, closestTarget.y + closestTarget.h/2); c.cdShoot = c.maxCdShoot + 20; }
+    if(c.ultiCharge >= 100 && dist(c, player) < 250) useUltimate(c);
+}
+
+function updateBoss(b) {
+    if(b.invulnTimer > 0) { b.invulnTimer--; if(b.invulnTimer <= 0) b.isInvulnerable = false; }
+    let target = (dist(b, player) < dist(b, rival)) ? player : rival;
+    if(target.dead) target = (target === player) ? rival : player;
+    
+    if(!target.dead) {
+        let distToTarget = dist(b, target);
+        if(distToTarget > 150) {
+            let angle = Math.atan2(target.y - b.y, target.x - b.x);
+            b.x += Math.cos(angle) * (b.speed * 0.3); b.y += Math.sin(angle) * (b.speed * 0.3);
+        }
+        if(b.cdShoot > 0) b.cdShoot--;
+        else { shoot(b, target.x, target.y); b.cdShoot = 60; }
+    }
+    setSafeStyle('boss-hp-fill', 'width', (b.hp / b.maxHp) * 100 + '%');
+}
+
+function shoot(who, tx, ty) {
+    let cx = who.x + who.w/2, cy = who.y + who.h/2;
+    let angle = Math.atan2(ty - cy, tx - cx);
+    let dmg = (15 + (who.lvl * 3)) * (who.damageMult || 1); 
+    let color = who.type === 'player' ? '#00ffff' : (who.type==='boss'?'#ff00ff':'#ff5555');
+    bullets.push({x:cx, y:cy, vx:Math.cos(angle)*10, vy:Math.sin(angle)*10, owner:who.type, dmg:dmg, color:color, size:6, life:60});
+}
+
+function updateBullets() {
+    for(let i = bullets.length - 1; i >= 0; i--) {
+        let b = bullets[i]; b.x += b.vx; b.y += b.vy; b.life--;
+        let hit = false;
+        let targets = [player, rival, boss].concat(mobs).filter(t => t && !t.dead);
+        
+        for(let t of targets) {
+            if (b.owner === 'player' && t.type === 'player') continue;
+            if (b.owner === 'enemy' && t.type === 'enemy') continue;
+            if (b.owner === 'boss' && t.type === 'boss') continue;
+            if(t.isInvulnerable) continue;
+            
+            if(Math.hypot(b.x-(t.x+t.w/2), b.y-(t.y+t.h/2)) < t.w/2 + b.size) {
+                t.hp -= b.dmg; hit = true;
+                createParticles(b.x, b.y, b.color, 10);
+                texts.push({x:t.x, y:t.y, txt:"-"+Math.floor(b.dmg), c:"red", life:30});
+                
+                if(b.owner === 'player' && t.type !== 'mob' && !b.isUlt) player.ultiCharge = Math.min(100, player.ultiCharge + 5);
+                if(b.owner === 'enemy' && t.type !== 'mob' && !b.isUlt) rival.ultiCharge = Math.min(100, rival.ultiCharge + 5);
+                
+                if(t.hp <= 0) {
+                    t.dead = true; t.scoreCharge = 0; createParticles(t.x, t.y, 'white', 30);
+                    if(t.type === 'mob') { dropLoot(t.x, t.y, 1); mobs.splice(mobs.indexOf(t), 1); }
+                    else if(t.type === 'boss') { dropLoot(t.x, t.y, 5); boss = null; document.getElementById('boss-hp-bar').style.display='none'; spawnAlert("BOSS DÜŞTÜ!", "gold"); }
+                    else { dropLoot(t.x, t.y, Math.min(t.balls, 5)); t.balls = 0; t.respawnTimer = 150; }
+                }
+                break;
+            }
+        }
+        if(hit || b.life <= 0 || b.x<0 || b.x>960 || b.y<0 || b.y>640) bullets.splice(i, 1);
+    }
+}
+
+function useUltimate(c) {
+    if(c.ultiCharge < 100) return;
+    c.ultiCharge = 0;
+    let ownerColor = c.type === 'player' ? 'gold' : 'red';
+    spawnAlert(c.data.ultiName, ownerColor);
+    createParticles(c.x, c.y, ownerColor, 60);
+    
+    let tx = mouse.x, ty = mouse.y;
+    if(c.type !== 'player') { let t = player; if (boss && !boss.dead) t = boss; tx = t.x; ty = t.y; }
+    
+    let cx = c.x + c.w/2, cy = c.y + c.h/2;
+    let angle = Math.atan2(ty - cy, tx - cx);
+    
+    if (c.data.class === 'shotgun') {
+        for(let i=0; i<15; i++) { setTimeout(() => { if(c.dead) return; let spread = (Math.random() - 0.5) * 0.4; bullets.push({x:cx, y:cy, vx:Math.cos(angle+spread)*12, vy:Math.sin(angle+spread)*12, owner:c.type, dmg:35, color:'orange', size:10, life:60, isUlt:true}); }, i * 100); }
+    } else if (c.data.class === 'tank') {
+        for(let i=-1; i<=1; i++) { let a = angle + (i * 0.2); bullets.push({x:cx, y:cy, vx:Math.cos(a)*15, vy:Math.sin(a)*15, owner:c.type, dmg:80, color:'cyan', size:25, life:70, isUlt:true}); }
+    } else {
+        for(let i=0; i<12; i++) { let a = (Math.PI*2/12)*i; bullets.push({x:cx, y:cy, vx:Math.cos(a)*10, vy:Math.sin(a)*10, owner:c.type, dmg:60, color:ownerColor, size:12, life:50, isUlt:true}); }
+    }
+}
+
+function respawn(c, x, y) { c.dead=false; c.x=x; c.y=y; c.hp=c.maxHp; c.isInvulnerable=true; c.invulnTimer=90; }
+function dropLoot(x,y,n){ for(let i=0;i<n;i++) loots.push({x:x+(Math.random()*60-30), y:y+(Math.random()*60-30)}); }
+
+function commitScore(c, tx, ty) {
+    c.score += c.balls; c.xp += c.balls * 12; checkLevelUp(c);
+    c.balls = 0; c.scoreCharge = 0; c.ultiCharge += 20;
+    spawnAlert("GOL!!!", "gold"); createParticles(tx, ty, 'gold', 50);
+}
+
+function spawnMob() { mobs.push({x:200+Math.random()*560, y:50+Math.random()*540, vx:(Math.random()-0.5)*3, vy:(Math.random()-0.5)*3, w:30, h:30, hp:40, type:'mob'}); }
+
+function checkLevelUp(c) {
+    if(c.xp >= c.maxXp && c.evoStage < 2) {
+        c.xp = 0; c.maxXp *= 1.5; c.lvl += 2; evolveChar(c, c.evoStage + 1);
+        if(c.type==='player') spawnAlert("EVRİM GEÇİRDİN!", "cyan");
+    }
+}
+function evolveChar(c, stage) {
+    c.evoStage = stage; if(c.data[c.skinType][stage]) c.img.src = c.data[c.skinType][stage];
+    c.maxHp += 50; c.hp = c.maxHp; c.w += 10; c.h += 10;
+    createParticles(c.x, c.y, 'cyan', 50);
+}
+
+// BÜTÜN ÖDÜL VE SANDIK SİSTEMİNİN BİRLEŞTİĞİ OYUN BİTİŞ EKRANI
+function endGame() { 
+    gameActive = false; clearInterval(globalInterval); cancelAnimationFrame(gameLoopId);
+    document.getElementById('mobile-controls').style.display = 'none';
+    let win = player.score > rival.score; let gain = 0;
+    
+    if(gameMode === 'trainer') { 
+        gain = win ? activeTrainerLevel * 100 : 25; 
+        if(win && activeTrainerLevel === user.trainerLevel && user.trainerLevel <= 60) { 
+            user.trainerLevel++; 
+            if(user.trainerLevel === 31) {
+                gain += 5000;
+                setTimeout(() => alert("🏆 TEBRİKLER!\nTrainer Yolunu başarıyla bitirdin!\n💰 5000 G Ödül kazandın.\n\n🔥 MASTER YOLU AÇILDI! Rakipler artık çok daha acımasız..."), 600);
+            } 
+            else if (user.trainerLevel === 61) {
+                gain += 10000;
+                setTimeout(() => alert("👑 İNANILMAZ!\nMaster Yolunu bitirdin! Rakiplerin korkulu rüyasısın.\n💰 10000 G Ödül kazandın.\nSen tam bir EFSANESİN!"), 600);
+            }
+        } 
+    } 
+    else { gain = win ? 150 : 50; }
+    
+    user.coins += gain; 
+    
+    // MAÇ SONU SANDIK DÜŞME SİSTEMİ (%15)
+    let chestMsg = "";
+    if (win) {
+        if (Math.random() <= 0.15) {
+            user.chests = (user.chests || 0) + 1;
+            chestMsg = "🎁 ŞANS! Gizemli Sandık Düştü!";
+        }
+    }
+
+    saveUser();
+    
+    document.getElementById('hud-layer').style.display = 'none';
+    document.getElementById('game-wrapper').style.background = "#050505";
+    document.getElementById('result-layer').classList.remove('hidden');
+    document.getElementById('res-msg').innerText = win ? "ZAFER!" : "KAYBETTİN!";
+    document.getElementById('res-msg').style.color = win ? "lime" : "red";
+    document.getElementById('res-coins').innerText = gain;
+    document.getElementById('res-chest').innerText = chestMsg;
+}
+
+initUser();
+updateMenu();
+</script>
+</body>
+</html>
